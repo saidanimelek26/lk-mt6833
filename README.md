@@ -28,13 +28,13 @@ This project is specifically adapted to the Samsung Galaxy A22 (SM-A226B). Altho
 
 Anyone intending to use this project as a starting point for porting LK to another MT6833 device must understand that:
 
-- The original MT6583 platform code has been extensively modified to accommodate MT6833 hardware and initialization requirements.
+- The original MT6853 platform code has been extensively modified to accommodate MT6833 hardware and initialization requirements.
 - Samsung-specific hardware configurations, initialization sequences, register settings, and boot-flow behavior are integrated throughout the implementation.
 - Display drivers, panel identification, GPIO configurations, PMIC settings, storage configuration, modem memory layouts, and secure-world integration are tailored to the SM-A226B.
 - The existing project configuration, device definitions, hardware parameters, and initialization routines cannot be assumed to work on another MT6833 device.
 - A new device port requires reviewing and updating the relevant platform and target configurations according to the target device's hardware, firmware, bootloader implementation, and partition layout.
 
-**This is not a universal MT6833 LK implementation. It is a device-specific MT6833 port built upon a heavily modified MT6583-based source tree.**
+**This is not a universal MT6833 LK implementation. It is a device-specific MT6833 port built upon a heavily modified MT6853-based source tree.**
 
 ## Target Hardware
 
@@ -48,7 +48,7 @@ Anyone intending to use this project as a starting point for porting LK to anoth
 
 ## Main Features
 
-- Reworked MT6583-based LK platform adapted for MT6833.
+- Reworked MT6853-based LK platform adapted for MT6833.
 - Stock-compatible Preloader handoff and boot flow.
 - DRAM bank parsing from Preloader boot tags.
 - MMU initialization and GPIO configuration through DTB.

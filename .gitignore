@@ -1,0 +1,17 @@
+/out/
+/build-*/
+*.o
+*.d
+*.a
+*.lst
+*.sym
+*.size
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

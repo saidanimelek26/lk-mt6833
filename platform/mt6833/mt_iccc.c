@@ -1,0 +1,147 @@
+#include <stdint.h>
+#include <string.h>
+#include <malloc.h>
+#include <debug.h>
+#include <arch/ops.h>
+#include <platform/boot_mode.h>
+#include <platform/verified_boot.h>
+#include <verified_boot_common.h>
+#include <vboot_state.h>
+#include <avb_RoT.h>
+#include "mtk_secure_api.h"
+
+#define ICCC_SMC_BL_INFO	0x82000150
+#define ICCC_SMC_KERN_INFO	0x82000151
+#define ICCC_SMC_VBMETA_INFO	0x82000152
+#define ICCC_SMC_SYS_INFO	0x82000153
+#define ICCC_SMC_ROT_INFO	0x82000154
+#define ICCC_SMC_LOCK_FLAG	0x82000155
+
+extern u32 get_devinfo_with_index(u32 index);
+
+static uint32_t iccc_parse_date(const char *str)
+{
+	uint32_t year = 0;
+	uint32_t month = 0;
+	uint32_t day = 0;
+	uint32_t part = 0;
+	size_t i, len;
+
+	if (!str || !str[0])
+		return 0xffff8300U;
+
+	len = strlen(str);
+	for (i = 0; i < len; i++) {
+		char c = str[i];
+
+		if (c == '-') {
+			part++;
+			continue;
+		}
+		if (c < '0' || c > '9')
+			return 0xffffffffU;
+		if (part == 0)
+			year = year * 10 + (uint32_t)(c - '0');
+		else if (part == 1)
+			month = month * 10 + (uint32_t)(c - '0');
+		else if (part == 2)
+			day = day * 10 + (uint32_t)(c - '0');
+		else
+			return 0xffffffffU;
+	}
+
+	if (year < 2000)
+		return 0xffffffffU;
+
+	return ((day << 11) | ((year - 2000U) << 4) | month);
+}
+
+static void iccc_send_buf(uint32_t smc_id, void *buf, size_t flush_len, size_t smc_len)
+{
+	arch_clean_invalidate_cache_range((addr_t)buf, flush_len);
+	mt_secure_call(smc_id, (size_t)buf, smc_len, 0, 0);
+}
+
+void platform_iccc_send(void)
+{
+	const struct avb_rot_info *rot = get_avb_rot_info();
+	uint8_t *buf;
+	uint32_t *w;
+	int lock_state = DEVICE_STATE_UNLOCKED;
+	int warranty = 1;
+	uint32_t trustboot;
+
+	buf = memalign(4096, 4096);
+	if (!buf)
+		return;
+	w = (uint32_t *)buf;
+
+	if (sec_query_device_lock(&lock_state) != 0)
+		lock_state = DEVICE_STATE_UNLOCKED;
+	if (sec_query_warranty(&warranty) != 0)
+		warranty = 1;
+
+	memset(buf, 0xff, 192);
+	buf[0] = 0xfa;
+	buf[1] = 0xff;
+	buf[2] = 0xb4;
+	buf[3] = 0x00;
+	w[5] = (uint32_t)lock_state;
+	w[7] = get_devinfo_with_index(14);
+	w[13] = (uint32_t)(warranty ? 1 : 0);
+	w[14] = get_devinfo_with_index(15);
+	buf[112] = '0';
+	buf[113] = 0;
+	buf[114] = 0;
+	buf[115] = 0;
+	w[29] = get_devinfo_with_index(12);
+	w[30] = get_devinfo_with_index(13);
+	w[31] = 0U;
+	w[32] = 0U;
+	iccc_send_buf(ICCC_SMC_BL_INFO, buf, 192, 0xb4);
+
+	memset(buf, 0xff, 128);
+	buf[0] = 0xfb;
+	buf[1] = 0xff;
+	buf[2] = 0x70;
+	buf[3] = 0x00;
+	iccc_send_buf(ICCC_SMC_KERN_INFO, buf, 128, 0x70);
+
+	memset(buf, 0xff, 64);
+	buf[0] = 0xfe;
+	buf[1] = 0xff;
+	buf[2] = 0x40;
+	buf[3] = 0x00;
+	w[1] = g_boot_state;
+	w[2] = rot->valid ? rot->device_lock_state : (uint32_t)lock_state;
+	w[3] = rot->os_version_packed;
+	w[4] = iccc_parse_date(rot->os_patchlevel_str) & 0x7ffU;
+	memcpy(buf + 20, rot->pubk_hash, 32);
+	w[13] = iccc_parse_date(rot->boot_patchlevel_str);
+	w[14] = iccc_parse_date(rot->vendor_patchlevel_str);
+	iccc_send_buf(ICCC_SMC_ROT_INFO, buf, 64, 0x40);
+
+	trustboot = (g_boot_state == BOOT_STATE_GREEN) ? 0U : 1U;
+	memset(buf, 0xff, 128);
+	buf[0] = 0xfd;
+	buf[1] = 0xff;
+	buf[2] = 0x6c;
+	buf[3] = 0x00;
+	w[2] = trustboot;
+	iccc_send_buf(ICCC_SMC_SYS_INFO, buf, 128, 0x6c);
+
+	memset(buf, 0xff, 128);
+	buf[0] = 0xfc;
+	buf[1] = 0xff;
+	buf[2] = 0x68;
+	buf[3] = 0x00;
+	w[1] = (uint32_t)(warranty ? 1 : 0);
+	memcpy(buf + 8, rot->vbmeta_digest, 32);
+	iccc_send_buf(ICCC_SMC_VBMETA_INFO, buf, 128, 0x68);
+
+	memset(buf, 0x00, 64);
+	buf[0] = 0x01;
+	iccc_send_buf(ICCC_SMC_LOCK_FLAG, buf, 64, 0x04);
+
+	free(buf);
+}

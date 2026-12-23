@@ -191,6 +191,9 @@ void target_append_cmdline(void)
   cmdline_append("androidboot.em.status=0x0");
   cmdline_append("androidboot.rp=ARP");
   cmdline_append("androidboot.svb.ver=SVB1.0");
+  cmdline_append("androidboot.kg=0x0");
+  cmdline_append("androidboot.kg.bit=0");
+  cmdline_append("androidboot.kg.ap=0");
   cmdline_append("androidboot.warranty_bit=1");
   cmdline_append("ignore_loglevel");
 }

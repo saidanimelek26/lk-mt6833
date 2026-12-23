@@ -683,6 +683,18 @@ void video_drawstr_scale_by_pixel(unsigned int x, unsigned int y, int font_scale
 	mt_disp_update(0, 0, CFG_DISPLAY_WIDTH, CFG_DISPLAY_HEIGHT);
 }
 
+void video_drawstr_scale_by_pixel_noflush(unsigned int x, unsigned int y, int font_scale, const char *s)
+{
+	unsigned int cfb_count = strlen(s);
+	int i = 0;
+
+	while (cfb_count--) {
+		cfg_lk_dchar_scale(x + i * font_scale * MTK_VFW, y, font_scale, *s);
+		s++;
+		i++;
+	}
+}
+
 static inline void cfb_lk_drawstr(int this_xx, int this_yy, unsigned char *this_s)
 {
 	cfb_lk_dchars(this_xx, this_yy, this_s, strlen((char *)this_s));

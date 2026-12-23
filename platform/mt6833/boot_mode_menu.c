@@ -17,7 +17,10 @@ extern  int unshield_recovery_detection(void);
 extern BOOL recovery_check_command_trigger(void);
 extern void boot_mode_menu_select();
 extern void mtk_wdt_disable(void);
-extern void video_drawstr_scale_by_pixel(unsigned int x, unsigned int y, int font_scale, const char *s);
+extern void video_drawstr_scale_by_pixel_noflush(unsigned int x, unsigned int y, int font_scale, const char *s);
+extern void video_set_bgfg_colors(unsigned int bg, unsigned int fg);
+extern void video_set_default_color(void);
+extern void mt_disp_update(unsigned int x, unsigned int y, unsigned int width, unsigned int height);
 extern unsigned int DISP_GetScreenWidth(void);
 extern unsigned int DISP_GetScreenHeight(void);
 extern int disp_bls_set_backlight(int level_256);
@@ -32,30 +35,44 @@ static void boot_menu_draw_centered(unsigned int y, const char *s, int scale, un
 	unsigned int w = len * 8 * scale;
 	unsigned int x = (screen_w > w) ? (screen_w - w) / 2 : 0;
 
-	video_drawstr_scale_by_pixel(x, y, scale, s);
+	video_drawstr_scale_by_pixel_noflush(x, y, scale, s);
 }
 
 static void boot_menu_redraw(int select, const char **items, int count,
 	const char *title1, const char *title2, int scale,
 	unsigned int screen_w, unsigned int screen_h)
 {
-	unsigned int line_h = 16 * scale + 28;
+	unsigned int line_h = 16 * scale + 44;
 	unsigned int total = (unsigned int)(count + 3);
 	unsigned int total_h = total * line_h;
 	unsigned int y = (screen_h > total_h) ? (screen_h - total_h) / 2 : 0;
+	unsigned int sel_y = 0;
 	char buf[64];
+	char tmp[40];
 	int i;
 
+	video_set_default_color();
 	boot_menu_draw_centered(y, title1, scale, screen_w);
 	y += line_h;
 	boot_menu_draw_centered(y, title2, scale, screen_w);
 	y += line_h * 2;
 	for (i = 0; i < count; i++) {
-		snprintf(buf, sizeof(buf), "%s%s", items[i],
+		snprintf(tmp, sizeof(tmp), "%s%s", items[i],
 			(i == select) ? " <<==" : "");
+		snprintf(buf, sizeof(buf), "%-34s", tmp);
+		if (i == select)
+			sel_y = y;
 		boot_menu_draw_centered(y, buf, scale, screen_w);
 		y += line_h;
 	}
+	if (select >= 0 && select < count) {
+		snprintf(tmp, sizeof(tmp), "%s%s", items[select], " <<==");
+		snprintf(buf, sizeof(buf), "%-34s", tmp);
+		video_set_bgfg_colors(0xFFFFFF, 0x000000);
+		boot_menu_draw_centered(sel_y, buf, scale, screen_w);
+		video_set_default_color();
+	}
+	mt_disp_update(0, 0, screen_w, screen_h);
 }
 
 void boot_mode_menu_select()
@@ -108,7 +125,7 @@ void boot_mode_menu_select()
 			g_boot_menu = true;
 			select = (select + 1) % count;
 			boot_menu_redraw(select, items, count, title1, title2, scale, screen_w, screen_h);
-			mdelay(300);
+			mdelay(200);
 		} else if (mtk_detect_key(MT65XX_MENU_OK_KEY)) {
 			break;
 		}

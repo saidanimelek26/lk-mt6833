@@ -110,7 +110,7 @@ void mtk_wdt_doe_setup(void)
 		data = (unsigned int *)fdt_getprop(wdt_fdt, offset, TOPRGU_DT_NODE_PROP_NAME, &len);
 		if (len <= 0 || !data) {
 			WDTERR("[WDT] Fail to found property " TOPRGU_DT_NODE_PROP_NAME "\n");
-			apwdt_en = 1;
+			apwdt_en = 0;
 		} else
 			apwdt_en = fdt32_to_cpu(*(unsigned int *)data);
 	}

@@ -20,6 +20,7 @@ extern void mtk_wdt_disable(void);
 extern void video_drawstr_scale_by_pixel_noflush(unsigned int x, unsigned int y, int font_scale, const char *s);
 extern void video_set_bgfg_colors(unsigned int bg, unsigned int fg);
 extern void video_set_default_color(void);
+extern void video_fill_rect_noflush(unsigned int x, unsigned int y, unsigned int w, unsigned int h, const unsigned int color);
 extern void mt_disp_update(unsigned int x, unsigned int y, unsigned int width, unsigned int height);
 extern unsigned int DISP_GetScreenWidth(void);
 extern unsigned int DISP_GetScreenHeight(void);
@@ -29,56 +30,72 @@ extern void cmdline_append(const char* append_string);
 extern bool boot_ftrace;
 bool g_boot_menu = false;
 
-static void boot_menu_draw_centered(unsigned int y, const char *s, int scale, unsigned int screen_w)
+static void boot_menu_draw_text(unsigned int x, unsigned int y, int scale, const char *s, unsigned int bg, unsigned int fg)
+{
+	video_set_bgfg_colors(bg, fg);
+	video_drawstr_scale_by_pixel_noflush(x, y, scale, s);
+}
+
+static void boot_menu_draw_centered(unsigned int y, const char *s, int scale, unsigned int bg, unsigned int fg, unsigned int screen_w)
 {
 	unsigned int len = strlen(s);
 	unsigned int w = len * 8 * scale;
 	unsigned int x = (screen_w > w) ? (screen_w - w) / 2 : 0;
 
-	video_drawstr_scale_by_pixel_noflush(x, y, scale, s);
+	boot_menu_draw_text(x, y, scale, s, bg, fg);
 }
 
 static void boot_menu_redraw(int select, const char **items, int count,
 	const char *title1, const char *title2, int scale,
 	unsigned int screen_w, unsigned int screen_h)
 {
-	unsigned int line_h = 16 * scale + 44;
-	unsigned int total = (unsigned int)(count + 3);
-	unsigned int total_h = total * line_h;
-	unsigned int y = (screen_h > total_h) ? (screen_h - total_h) / 2 : 0;
-	unsigned int sel_y = 0;
-	char buf[64];
-	char tmp[40];
+	unsigned int row_h = 118;
+	unsigned int gap = 18;
+	unsigned int pad = 24;
+	unsigned int card_w = (screen_w > 200) ? screen_w - 200 : screen_w;
+	unsigned int card_x = (screen_w - card_w) / 2;
+	unsigned int card_h = pad * 2 + (unsigned int)count * row_h + (unsigned int)(count - 1) * gap;
+	unsigned int card_y = (screen_h > card_h) ? (screen_h - card_h) / 2 + 60 : 0;
+	unsigned int title_y = (card_y > 280) ? card_y - 280 : 90;
+	unsigned int footer_y = card_y + card_h + 90;
+	unsigned int ry;
 	int i;
 
-	video_set_default_color();
-	boot_menu_draw_centered(y, title1, scale, screen_w);
-	y += line_h;
-	boot_menu_draw_centered(y, title2, scale, screen_w);
-	y += line_h * 2;
+	video_fill_rect_noflush(0, 0, screen_w, screen_h, 0x0D1117);
+	video_fill_rect_noflush(0, 0, screen_w, 14, 0xFF7A29);
+	video_fill_rect_noflush(0, 14, screen_w, 4, 0xFFB25E);
+
+	boot_menu_draw_centered(title_y, title1, scale, 0x0D1117, 0xFFFFFF, screen_w);
+	boot_menu_draw_centered(title_y + 16 * scale + 24, title2, 2, 0x0D1117, 0x9AA7BD, screen_w);
+
+	video_fill_rect_noflush(card_x, card_y, card_w, card_h, 0x171D2B);
+	video_fill_rect_noflush(card_x, card_y, card_w, 4, 0x3A4A6B);
+	video_fill_rect_noflush(card_x, card_y + card_h - 4, card_w, 4, 0x3A4A6B);
+	video_fill_rect_noflush(card_x, card_y, 4, card_h, 0x3A4A6B);
+	video_fill_rect_noflush(card_x + card_w - 4, card_y, 4, card_h, 0x3A4A6B);
+
 	for (i = 0; i < count; i++) {
-		snprintf(tmp, sizeof(tmp), "%s%s", items[i],
-			(i == select) ? " <<==" : "");
-		snprintf(buf, sizeof(buf), "%-34s", tmp);
-		if (i == select)
-			sel_y = y;
-		boot_menu_draw_centered(y, buf, scale, screen_w);
-		y += line_h;
+		ry = card_y + pad + (unsigned int)i * (row_h + gap);
+		if (i == select) {
+			video_fill_rect_noflush(card_x + 14, ry, card_w - 28, row_h, 0xFF7A29);
+			boot_menu_draw_text(card_x + 48, ry + (row_h - 16 * scale) / 2, scale, items[i], 0xFF7A29, 0x1A120B);
+		} else {
+			boot_menu_draw_text(card_x + 48, ry + (row_h - 16 * scale) / 2, scale, items[i], 0x171D2B, 0xE8ECF5);
+		}
 	}
-	if (select >= 0 && select < count) {
-		snprintf(tmp, sizeof(tmp), "%s%s", items[select], " <<==");
-		snprintf(buf, sizeof(buf), "%-34s", tmp);
-		video_set_bgfg_colors(0xFFFFFF, 0x000000);
-		boot_menu_draw_centered(sel_y, buf, scale, screen_w);
-		video_set_default_color();
-	}
+
+	if (footer_y + 60 > screen_h)
+		footer_y = (screen_h > 140) ? screen_h - 140 : screen_h - 60;
+	boot_menu_draw_centered(footer_y, "[ VOL+ ] Move        [ VOL- ] OK", 2, 0x0D1117, 0x8A94A6, screen_w);
+
+	video_set_default_color();
 	mt_disp_update(0, 0, screen_w, screen_h);
 }
 
 void boot_mode_menu_select()
 {
-	const char *title1 = "Select Boot Mode:";
-	const char *title2 = "[VOLUME_UP to select. VOLUME_DOWN is OK.]";
+	const char *title1 = "BOOT MENU";
+	const char *title2 = "SAMSUNG GALAXY A22 - SM-A226B";
 	const char *items[5];
 	int modes[5];
 	int count = 0;
@@ -92,19 +109,19 @@ void boot_mode_menu_select()
 	g_boot_mode = RECOVERY_BOOT;
 	return;
 #else
-	items[count] = "[Recovery    Mode]";
+	items[count] = "Recovery Mode";
 	modes[count++] = RECOVERY_BOOT;
 #ifdef MTK_FASTBOOT_SUPPORT
-	items[count] = "[Fastboot    Mode]";
+	items[count] = "Fastboot Mode";
 	modes[count++] = FASTBOOT;
 #endif
-	items[count] = "[Normal      Boot]";
+	items[count] = "Normal Boot";
 	modes[count++] = NORMAL_BOOT;
 #if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-	items[count] = "[Normal      Boot +ftrace]";
+	items[count] = "Normal Boot +ftrace";
 	modes[count++] = NORMAL_BOOT;
 	ftrace_idx = count - 1;
-	items[count] = "[Normal      kmemleak on]";
+	items[count] = "Normal kmemleak on";
 	modes[count++] = NORMAL_BOOT;
 	kmem_idx = count - 1;
 #endif

@@ -1131,6 +1131,29 @@ void video_clear_image_by_color(const unsigned int data,
 	video_clear_image(cfb_fb_addrs, xpos, ypos, width, height, data);
 }
 
+void video_fill_rect_noflush(unsigned int x, unsigned int y, unsigned int w, unsigned int h, const unsigned int color)
+{
+	unsigned int i = 0;
+	unsigned int j = 0;
+	unsigned char *start_addr;
+	unsigned int *line_addr;
+
+	if (x >= SIZE_X || y >= SIZE_Y)
+		return;
+	if (x + w > SIZE_X)
+		w = SIZE_X - x;
+	if (y + h > SIZE_Y)
+		h = SIZE_Y - y;
+	start_addr = (unsigned char *)cfb_fb_addrs + y * LINE_LEN + x * PIXEL_SIZE;
+	for (j = 0; j < h; j++) {
+		line_addr = (unsigned int *)start_addr;
+		for (i = 0; i < w; i++) {
+			line_addr[i] = color | 0xFF000000;
+		}
+		start_addr += LINE_LEN;
+	}
+}
+
 //package second
 void fbcon_set_color(unsigned int bg, unsigned int fg)
 {

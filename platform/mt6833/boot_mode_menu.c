@@ -4,6 +4,7 @@
 #include <debug.h>
 #include <err.h>
 #include <reg.h>
+#include <string.h>
 #include <video.h>
 #include <platform/mt_typedefs.h>
 #include <platform/boot_mode.h>
@@ -16,154 +17,109 @@ extern  int unshield_recovery_detection(void);
 extern BOOL recovery_check_command_trigger(void);
 extern void boot_mode_menu_select();
 extern void mtk_wdt_disable(void);
+extern void video_drawstr_scale_by_pixel(unsigned int x, unsigned int y, int font_scale, const char *s);
+extern unsigned int DISP_GetScreenWidth(void);
+extern unsigned int DISP_GetScreenHeight(void);
+extern int disp_bls_set_backlight(int level_256);
 #define MODULE_NAME "[BOOT_MENU]"
 extern void cmdline_append(const char* append_string);
 extern bool boot_ftrace;
 bool g_boot_menu = false;
 
+static void boot_menu_draw_centered(unsigned int y, const char *s, int scale, unsigned int screen_w)
+{
+	unsigned int len = strlen(s);
+	unsigned int w = len * 8 * scale;
+	unsigned int x = (screen_w > w) ? (screen_w - w) / 2 : 0;
+
+	video_drawstr_scale_by_pixel(x, y, scale, s);
+}
+
+static void boot_menu_redraw(int select, const char **items, int count,
+	const char *title1, const char *title2, int scale,
+	unsigned int screen_w, unsigned int screen_h)
+{
+	unsigned int line_h = 16 * scale + 28;
+	unsigned int total = (unsigned int)(count + 3);
+	unsigned int total_h = total * line_h;
+	unsigned int y = (screen_h > total_h) ? (screen_h - total_h) / 2 : 0;
+	char buf[64];
+	int i;
+
+	boot_menu_draw_centered(y, title1, scale, screen_w);
+	y += line_h;
+	boot_menu_draw_centered(y, title2, scale, screen_w);
+	y += line_h * 2;
+	for (i = 0; i < count; i++) {
+		snprintf(buf, sizeof(buf), "%s%s", items[i],
+			(i == select) ? " <<==" : "");
+		boot_menu_draw_centered(y, buf, scale, screen_w);
+		y += line_h;
+	}
+}
+
 void boot_mode_menu_select()
 {
-	int select = 0;  // 0=recovery mode, 1=fastboot.  2=normal boot 3=normal boot + ftrace.4=kmemleak on
-	const char* title_msg = "Select Boot Mode:\n[VOLUME_UP to select.  VOLUME_DOWN is OK.]\n\n";
+	const char *title1 = "Select Boot Mode:";
+	const char *title2 = "[VOLUME_UP to select. VOLUME_DOWN is OK.]";
+	const char *items[5];
+	int modes[5];
+	int count = 0;
+	int select = 0;
+	int ftrace_idx = -1;
+	int kmem_idx = -1;
+	int scale = 3;
+	unsigned int screen_w, screen_h;
 
 #ifdef MACH_FPGA_NO_DISPLAY
 	g_boot_mode = RECOVERY_BOOT;
-	return ;
+	return;
 #else
+	items[count] = "[Recovery    Mode]";
+	modes[count++] = RECOVERY_BOOT;
+#ifdef MTK_FASTBOOT_SUPPORT
+	items[count] = "[Fastboot    Mode]";
+	modes[count++] = FASTBOOT;
+#endif
+	items[count] = "[Normal      Boot]";
+	modes[count++] = NORMAL_BOOT;
+#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
+	items[count] = "[Normal      Boot +ftrace]";
+	modes[count++] = NORMAL_BOOT;
+	ftrace_idx = count - 1;
+	items[count] = "[Normal      kmemleak on]";
+	modes[count++] = NORMAL_BOOT;
+	kmem_idx = count - 1;
+#endif
+
+	screen_w = DISP_GetScreenWidth();
+	screen_h = DISP_GetScreenHeight();
+	if (screen_w == 0)
+		screen_w = 1080;
+	if (screen_h == 0)
+		screen_h = 2408;
+
+	disp_bls_set_backlight(255);
 	video_clean_screen();
-	video_set_cursor(video_get_rows()/2, 0);
-	video_printf(title_msg);
-	video_printf("[Recovery    Mode]         <<==\n");
-#ifdef MTK_FASTBOOT_SUPPORT
-	video_printf("[Fastboot    Mode]             \n");
-#endif
-	video_printf("[Normal      Boot]             \n");
-#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-	video_printf("[Normal      Boot +ftrace]    \n");
-	video_printf("[Normal      kmemleak on]     \n");
-#endif
+	boot_menu_redraw(select, items, count, title1, title2, scale, screen_w, screen_h);
+
 	while (1) {
-		if (mtk_detect_key(MT65XX_MENU_SELECT_KEY)) { //VOL_UP
+		if (mtk_detect_key(MT65XX_MENU_SELECT_KEY)) {
 			g_boot_menu = true;
-			switch (select) {
-
-				case 0:
-#ifdef MTK_FASTBOOT_SUPPORT
-					select = 1;
-
-					video_set_cursor(video_get_rows()/2, 0);
-					video_printf(title_msg);
-					video_printf("[Recovery    Mode]             \n");
-					video_printf("[Fastboot    Mode]         <<==\n");
-					video_printf("[Normal      Boot]             \n");
-#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-					video_printf("[Normal      Boot +ftrace]     \n");
-					video_printf("[Normal      kmemleak on]     \n");
-#endif
-					break;
-#endif
-				case 1:
-					select = 2;
-
-					video_set_cursor(video_get_rows()/2, 0);
-					video_printf(title_msg);
-					video_printf("[Recovery    Mode]             \n");
-#ifdef MTK_FASTBOOT_SUPPORT
-					video_printf("[Fastboot    Mode]             \n");
-#endif
-					video_printf("[Normal      Boot]         <<==\n");
-#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-					video_printf("[Normal      Boot +ftrace]     \n");
-					video_printf("[Normal      kmemleak on]     \n");
-#endif
-					break;
-
-				case 2:
-#if defined(USER_LOAD) && !defined(MTK_BUILD_ROOT) && !defined(MTK_BUILD_ENHANCE_MENU)
-					select = 0;
-#else
-					select = 3;
-#endif
-
-					video_set_cursor(video_get_rows()/2, 0);
-					video_printf(title_msg);
-#if defined(USER_LOAD) && !defined(MTK_BUILD_ROOT) && !defined(MTK_BUILD_ENHANCE_MENU)
-					video_printf("[Recovery    Mode]         <<==\n");
-#ifdef MTK_FASTBOOT_SUPPORT
-					video_printf("[Fastboot    Mode]             \n");
-#endif
-					video_printf("[Normal      Boot]             \n");
-#else
-					video_printf("[Recovery    Mode]             \n");
-#ifdef MTK_FASTBOOT_SUPPORT
-					video_printf("[Fastboot    Mode]             \n");
-#endif
-					video_printf("[Normal      Boot]             \n");
-					video_printf("[Normal      Boot +ftrace] <<==\n");
-					video_printf("[Normal      kmemleak on]     \n");
-#endif
-					break;
-
-#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-				case 3:
-					select = 4;
-					video_set_cursor(video_get_rows()/2, 0);
-					video_printf(title_msg);
-					video_printf("[Recovery    Mode]             \n");
-#ifdef MTK_FASTBOOT_SUPPORT
-					video_printf("[Fastboot    Mode]             \n");
-#endif
-					video_printf("[Normal      Boot]             \n");
-					video_printf("[Normal      Boot +ftrace]     \n");
-					video_printf("[Normal      kmemleak on] <<==\n");
-
-					break;
-#endif
-
-
-#if !defined(USER_LOAD) || defined(MTK_BUILD_ROOT) || defined(MTK_BUILD_ENHANCE_MENU)
-				case 4:
-					select = 0;
-					video_set_cursor(video_get_rows()/2, 0);
-					video_printf(title_msg);
-					video_printf("[Recovery    Mode]         <<==\n");
-#ifdef MTK_FASTBOOT_SUPPORT
-					video_printf("[Fastboot    Mode]             \n");
-#endif
-					video_printf("[Normal      Boot]             \n");
-					video_printf("[Normal      Boot +ftrace]     \n");
-					video_printf("[Normal      kmemleak on]     \n");
-					break;
-#endif
-
-				default:
-					break;
-			}
-			dprintf(0,  "[VOL_UP]Key Detect, current select:%d\n", select);
+			select = (select + 1) % count;
+			boot_menu_redraw(select, items, count, title1, title2, scale, screen_w, screen_h);
 			mdelay(300);
-		} else if (mtk_detect_key(MT65XX_MENU_OK_KEY)) { //VOL_DOWN,
-			//use for OK
+		} else if (mtk_detect_key(MT65XX_MENU_OK_KEY)) {
 			break;
-		} else {
-			//pass
 		}
 	}
-	if (select == 0) {
-		g_boot_mode = RECOVERY_BOOT;
-	} else if (select == 1) {
-		g_boot_mode = FASTBOOT;
-	} else if (select == 2) {
-		g_boot_mode = NORMAL_BOOT;
-	} else if (select == 3) {
+
+	g_boot_mode = modes[select];
+	if (select == ftrace_idx) {
 		boot_ftrace = true;
 		cmdline_append("androidboot.boot_trace=1");
-		g_boot_mode = NORMAL_BOOT;
-	} else if (select == 4) {
+	} else if (select == kmem_idx) {
 		cmdline_append("kmemleak=on");
-
-		g_boot_mode = NORMAL_BOOT;
-	} else {
-		//pass
 	}
 
 	video_set_cursor(video_get_rows()/2 +8, 0);
@@ -208,4 +164,3 @@ int unshield_recovery_detection(void)
 	//so use code like this type.
 	return recovery_check_command_trigger()? TRUE:FALSE;
 }
-

@@ -203,15 +203,18 @@ void target_append_cmdline(void)
     struct mmc_card *card = mmc_get_card(0);
 
     if (card) {
-      unsigned int hs_mode = 1U;
-      snprintf(buf, sizeof(buf), "androidboot.un=W%02X%02X%02X%X%02X%08X%02X",
+      char un_val[24];
+
+      snprintf(un_val, sizeof(un_val), "W%02X%02X%02X%X%X%X%08X%02X",
                card->cid.manfid,
                (unsigned char)card->cid.prod_name[0],
                (unsigned char)card->cid.prod_name[1],
                ((unsigned char)card->cid.prod_name[2]) >> 4,
-               card->cid.prv,
+               (card->cid.prv >> 4) & 0xfU,
+               card->cid.prv & 0xfU,
                card->cid.serial,
-               hs_mode);
+               (card->raw_cid[3] >> 8) & 0xffU);
+      snprintf(buf, sizeof(buf), "androidboot.un=%s", un_val);
       {
         u32 ds_reg = *(volatile u32 *)0x11230188U;
 
@@ -233,6 +236,9 @@ void target_append_cmdline(void)
                 (unsigned char)card->cid.prod_name[7]);
       }
       if (strlen(buf) == 15U + 20U)
+        cmdline_append(buf);
+      snprintf(buf, sizeof(buf), "androidboot.uniqueno=%s", un_val);
+      if (strlen(buf) == 21U + 20U)
         cmdline_append(buf);
     }
   }

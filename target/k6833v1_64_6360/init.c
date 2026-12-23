@@ -220,6 +220,17 @@ void target_append_cmdline(void)
                 (ds_reg >> 2) & 0x1fU, (ds_reg >> 12) & 0x1fU,
                 card->raw_ext_csd[420], card->raw_ext_csd[421],
                 card->raw_ext_csd[422]);
+        dprintf(CRITICAL, "[un] rawcid=%08x%08x%08x%08x manfid=0x%x oemid=0x%x prv=0x%x serial=0x%x pnm=%02x%02x%02x%02x%02x%02x%02x%02x\n",
+                card->raw_cid[0], card->raw_cid[1], card->raw_cid[2], card->raw_cid[3],
+                card->cid.manfid, card->cid.oemid, card->cid.prv, card->cid.serial,
+                (unsigned char)card->cid.prod_name[0],
+                (unsigned char)card->cid.prod_name[1],
+                (unsigned char)card->cid.prod_name[2],
+                (unsigned char)card->cid.prod_name[3],
+                (unsigned char)card->cid.prod_name[4],
+                (unsigned char)card->cid.prod_name[5],
+                (unsigned char)card->cid.prod_name[6],
+                (unsigned char)card->cid.prod_name[7]);
       }
       if (strlen(buf) == 15U + 20U)
         cmdline_append(buf);

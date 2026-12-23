@@ -211,8 +211,15 @@ void target_append_cmdline(void)
                card->cid.prv,
                card->cid.serial,
                card->raw_ext_csd[421]);
-      dprintf(CRITICAL, "[un] card=0x%x buf=%s len=%u\n",
-              (unsigned int)(uintptr_t)card, buf, (unsigned int)strlen(buf));
+      {
+        u32 ds_reg = *(volatile u32 *)0x11230188U;
+
+        dprintf(CRITICAL, "[un] card=0x%x buf=%s len=%u ds=0x%x dly1=%u dly3=%u ext420=%u ext421=%u ext422=%u\n",
+                (unsigned int)(uintptr_t)card, buf, (unsigned int)strlen(buf), ds_reg,
+                (ds_reg >> 2) & 0x1fU, (ds_reg >> 12) & 0x1fU,
+                card->raw_ext_csd[420], card->raw_ext_csd[421],
+                card->raw_ext_csd[422]);
+      }
       if (strlen(buf) == 15U + 20U)
         cmdline_append(buf);
     }

@@ -358,6 +358,12 @@ void send_root_of_trust_info(void)
 	if (sec_query_device_lock(&device_lock_state))
 		pal_log_err("fail to get device lock state\n");
 
+	/* Samsung ATF uses inverted lock encoding (1 = unlocked) */
+	if (device_lock_state == 0)
+		device_lock_state = 1;
+	else
+		device_lock_state = 0;
+
 	/* send to ARM-TF via SMC call */
 	uint32_t *p_hash = (uint32_t *)public_key_hash;
 	uint32_t *p_vbmeta_digest = (uint32_t *)g_vbmeta_digest_sha256;

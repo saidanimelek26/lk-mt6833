@@ -2,7 +2,6 @@
 /build-*/
 *.o
 *.d
-*.a
 *.lst
 *.sym
 *.size

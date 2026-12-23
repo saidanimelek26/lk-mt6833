@@ -211,7 +211,9 @@ void target_append_cmdline(void)
                card->cid.prv,
                card->cid.serial,
                card->raw_ext_csd[421]);
-      if (strlen(buf) == 16U + 20U)
+      dprintf(CRITICAL, "[un] card=0x%x buf=%s len=%u\n",
+              (unsigned int)(uintptr_t)card, buf, (unsigned int)strlen(buf));
+      if (strlen(buf) == 15U + 20U)
         cmdline_append(buf);
     }
   }

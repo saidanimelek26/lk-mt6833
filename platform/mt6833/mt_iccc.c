@@ -129,6 +129,7 @@ void platform_iccc_send(void)
 	}
 	w[5] = iccc_lock;
 	w[7] = get_devinfo_with_index(14);
+	w[10] = 1U;
 	w[11] = iccc_lock ? 0x15U : 0U;
 	w[14] = get_devinfo_with_index(15);
 	w[15] = 4U;
@@ -181,23 +182,13 @@ void platform_iccc_send(void)
 	w[14] = iccc_parse_date(rot->vendor_patchlevel_str);
 	iccc_send_buf(ICCC_SMC_ROT_INFO, buf, 64, 0x40);
 
-	trustboot = (g_boot_state == BOOT_STATE_GREEN) ? 0U : 2U;
+	trustboot = (g_boot_state == BOOT_STATE_GREEN) ? 0U : 1U;
 	memset(buf, 0xff, 128);
 	buf[0] = 0xfd;
 	buf[1] = 0xff;
 	buf[2] = 0x6c;
 	buf[3] = 0x00;
-	if (trustboot == 0U) {
-		buf[8] = 0;
-		buf[9] = 0;
-		buf[10] = 0;
-		buf[11] = 0;
-	} else {
-		buf[8] = 1;
-		buf[9] = (uint8_t)(trustboot + 1U);
-		buf[10] = (uint8_t)(trustboot + 1U);
-		buf[11] = (uint8_t)(trustboot + 1U);
-	}
+	w[2] = trustboot;
 	iccc_send_buf(ICCC_SMC_SYS_INFO, buf, 128, 0x6c);
 
 	memset(buf, 0xff, 128);

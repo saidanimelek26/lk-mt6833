@@ -297,9 +297,21 @@ uint32_t collect_rot_info(AvbSlotVerifyData *slot_data)
 					    slot_data->vbmeta_images[0].vbmeta_size,
 					    &rot_pubk_data, &rot_pubk_len) ==
 			AVB_VBMETA_VERIFY_RESULT_OK &&
-		    rot_pubk_data != NULL && rot_pubk_len > 0) {
-			sha256((uint8_t *)rot_pubk_data, (unsigned long)rot_pubk_len,
-			       g_rot_info.pubk_hash);
+		    rot_pubk_data != NULL && rot_pubk_len > 8) {
+			uint32_t rot_bits = ((uint32_t)rot_pubk_data[0] << 24) |
+				((uint32_t)rot_pubk_data[1] << 16) |
+				((uint32_t)rot_pubk_data[2] << 8) |
+				(uint32_t)rot_pubk_data[3];
+			uint32_t rot_mod_len = rot_bits / 8U;
+
+			if (rot_mod_len > 0 && (size_t)rot_mod_len + 8U <= rot_pubk_len)
+				sha256((uint8_t *)(rot_pubk_data + 8),
+				       (unsigned long)rot_mod_len,
+				       g_rot_info.pubk_hash);
+			else
+				sha256((uint8_t *)rot_pubk_data,
+				       (unsigned long)rot_pubk_len,
+				       g_rot_info.pubk_hash);
 		}
 	}
 

@@ -81,6 +81,17 @@ void platform_iccc_send(void)
 	if (sec_query_warranty(&warranty) != 0)
 		warranty = 1;
 
+	dprintf(CRITICAL, "[iccc] lock=%d warranty=%d boot_state=%u valid=%u lock2=%u osver=0x%x ospatch=0x%x bootpatch=0x%x vendpatch=0x%x pubk=%08x vbdig=%08x\n",
+		lock_state, warranty, g_boot_state, rot->valid, rot->device_lock_state,
+		rot->os_version_packed,
+		iccc_parse_date(rot->os_patchlevel_str) & 0x7ffU,
+		iccc_parse_date(rot->boot_patchlevel_str),
+		iccc_parse_date(rot->vendor_patchlevel_str),
+		(uint32_t)rot->pubk_hash[0] | ((uint32_t)rot->pubk_hash[1] << 8) |
+		((uint32_t)rot->pubk_hash[2] << 16) | ((uint32_t)rot->pubk_hash[3] << 24),
+		(uint32_t)rot->vbmeta_digest[0] | ((uint32_t)rot->vbmeta_digest[1] << 8) |
+		((uint32_t)rot->vbmeta_digest[2] << 16) | ((uint32_t)rot->vbmeta_digest[3] << 24));
+
 	memset(buf, 0xff, 192);
 	buf[0] = 0xfa;
 	buf[1] = 0xff;

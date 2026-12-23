@@ -288,6 +288,21 @@ uint32_t collect_rot_info(AvbSlotVerifyData *slot_data)
 	avb_slot_verify_data_calculate_vbmeta_digest(
 		slot_data, AVB_DIGEST_TYPE_SHA256, g_vbmeta_digest_sha256);
 
+	{
+		const uint8_t *rot_pubk_data = NULL;
+		size_t rot_pubk_len = 0;
+
+		if (slot_data->num_vbmeta_images > 0 &&
+		    avb_vbmeta_image_verify(slot_data->vbmeta_images[0].vbmeta_data,
+					    slot_data->vbmeta_images[0].vbmeta_size,
+					    &rot_pubk_data, &rot_pubk_len) ==
+			AVB_VBMETA_VERIFY_RESULT_OK &&
+		    rot_pubk_data != NULL && rot_pubk_len > 0) {
+			sha256((uint8_t *)rot_pubk_data, (unsigned long)rot_pubk_len,
+			       g_rot_info.pubk_hash);
+		}
+	}
+
 #if AVB_ROT_DEBUG
 	for (i = 0; i < NUM_AVB_VERSIONS; i++)
 		pal_log_err("avb version str[%s] = %s\n", avb_version_key[i],
@@ -325,6 +340,19 @@ void send_root_of_trust_info(void)
 
 	if (sha256(public_key, pubk_sz, public_key_hash))
 		pal_log_err("fail to calculate public key hash\n");
+
+	{
+		int i, rot_pubk_nonzero = 0;
+
+		for (i = 0; i < SHA256_LENGTH; i++) {
+			if (g_rot_info.pubk_hash[i] != 0) {
+				rot_pubk_nonzero = 1;
+				break;
+			}
+		}
+		if (rot_pubk_nonzero)
+			memcpy(public_key_hash, g_rot_info.pubk_hash, SHA256_LENGTH);
+	}
 
 	/* query device lock */
 	if (sec_query_device_lock(&device_lock_state))

@@ -41,6 +41,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <platform/mtk_key.h>       // for mtk_detect_key()
+#ifdef MTK_MMC_COMBO_DRV
+#include <mmc_core.h>
+#else
+#include <platform/mmc_core.h>
+#endif
 
 extern bool cmdline_append(const char *append_string);
 extern unsigned int mt6833_get_board_id_val(void);
@@ -194,6 +199,22 @@ void target_append_cmdline(void)
   cmdline_append("androidboot.kg=0x0");
   cmdline_append("androidboot.kg.bit=0");
   cmdline_append("androidboot.kg.ap=0");
+  {
+    struct mmc_card *card = mmc_get_card(0);
+
+    if (card) {
+      snprintf(buf, sizeof(buf), "androidboot.un=W%02X%02X%02X%X%02X%08X%02X",
+               card->cid.manfid,
+               (unsigned char)card->cid.prod_name[0],
+               (unsigned char)card->cid.prod_name[1],
+               ((unsigned char)card->cid.prod_name[2]) >> 4,
+               card->cid.prv,
+               card->cid.serial,
+               card->raw_ext_csd[421]);
+      if (strlen(buf) == 16U + 20U)
+        cmdline_append(buf);
+    }
+  }
   cmdline_append("androidboot.warranty_bit=1");
   cmdline_append("ignore_loglevel");
 }

@@ -203,6 +203,12 @@ void target_append_cmdline(void)
     struct mmc_card *card = mmc_get_card(0);
 
     if (card) {
+      unsigned int hs_mode = 0;
+
+      if (card->maxhz >= 200000000U)
+        hs_mode = 2U;
+      else if (card->maxhz >= 100000000U)
+        hs_mode = 1U;
       snprintf(buf, sizeof(buf), "androidboot.un=W%02X%02X%02X%X%02X%08X%02X",
                card->cid.manfid,
                (unsigned char)card->cid.prod_name[0],
@@ -210,7 +216,7 @@ void target_append_cmdline(void)
                ((unsigned char)card->cid.prod_name[2]) >> 4,
                card->cid.prv,
                card->cid.serial,
-               card->raw_ext_csd[421]);
+               hs_mode);
       {
         u32 ds_reg = *(volatile u32 *)0x11230188U;
 

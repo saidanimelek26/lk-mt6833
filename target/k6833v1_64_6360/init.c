@@ -203,7 +203,7 @@ void target_append_cmdline(void)
     struct mmc_card *card = mmc_get_card(0);
 
     if (card) {
-      unsigned int hs_mode = 16U;
+      unsigned int hs_mode = 1U;
       snprintf(buf, sizeof(buf), "androidboot.un=W%02X%02X%02X%X%02X%08X%02X",
                card->cid.manfid,
                (unsigned char)card->cid.prod_name[0],

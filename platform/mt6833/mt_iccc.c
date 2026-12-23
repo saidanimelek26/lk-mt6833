@@ -8,6 +8,8 @@
 #include <verified_boot_common.h>
 #include <vboot_state.h>
 #include <avb_RoT.h>
+#include <part_interface.h>
+#include <platform/efuse_runtime.h>
 #include "mtk_secure_api.h"
 
 #define ICCC_SMC_BL_INFO	0x82000150
@@ -114,10 +116,40 @@ void platform_iccc_send(void)
 	buf[1] = 0xff;
 	buf[2] = 0xb4;
 	buf[3] = 0x00;
+	w[1] = get_devinfo_with_index(0);
+	w[2] = 11U;
+	w[3] = 11U;
+	{
+		uint32_t ef6 = 0;
+
+		if (efuse_runtime_read(6U, &ef6) == 0) {
+			w[4] = (ef6 >> 3) & 1U;
+			w[13] = (ef6 >> 2) & 1U;
+		}
+	}
 	w[5] = iccc_lock;
 	w[7] = get_devinfo_with_index(14);
-	w[13] = iccc_warranty;
+	w[11] = iccc_lock ? 0x15U : 0U;
 	w[14] = get_devinfo_with_index(15);
+	w[15] = 4U;
+	w[16] = 4U;
+	w[17] = 4U;
+	w[18] = 4U;
+	w[27] = 4U;
+	{
+		static uint8_t persistent_buf[512];
+		uint64_t persistent_off =
+			partition_get_offset_by_name("persistent");
+
+		if (persistent_off != (uint64_t)-1 &&
+		    partition_read("persistent", (off_t)persistent_off,
+				   persistent_buf, sizeof(persistent_buf)) >= 4) {
+			w[8] = ((uint32_t)persistent_buf[0] << 24) |
+				((uint32_t)persistent_buf[1] << 16) |
+				((uint32_t)persistent_buf[2] << 8) |
+				(uint32_t)persistent_buf[3];
+		}
+	}
 	buf[112] = '0';
 	buf[113] = 0;
 	buf[114] = 0;

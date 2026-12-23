@@ -1817,6 +1817,7 @@ int boot_linux_from_storage(void)
 	if (g_boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT ||
 	    g_boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {
 		cmdline_append("androidboot.mode=charger");
+		cmdline_append("androidboot.usbconfig=0");
 	}
 #endif
 

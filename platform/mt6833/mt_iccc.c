@@ -70,19 +70,36 @@ void platform_iccc_send(void)
 	int lock_state = DEVICE_STATE_UNLOCKED;
 	int warranty = 1;
 	uint32_t trustboot;
+	uint32_t iccc_lock;
+	uint32_t iccc_warranty;
+	int qlock;
+	int qwarr;
 
 	buf = memalign(4096, 4096);
 	if (!buf)
 		return;
 	w = (uint32_t *)buf;
 
-	if (sec_query_device_lock(&lock_state) != 0)
+	qlock = sec_query_device_lock(&lock_state);
+	if (qlock != 0)
 		lock_state = DEVICE_STATE_UNLOCKED;
-	if (sec_query_warranty(&warranty) != 0)
+	qwarr = sec_query_warranty(&warranty);
+	if (qwarr != 0)
 		warranty = 1;
 
-	dprintf(CRITICAL, "[iccc] lock=%d warranty=%d boot_state=%u valid=%u lock2=%u osver=0x%x ospatch=0x%x bootpatch=0x%x vendpatch=0x%x pubk=%08x vbdig=%08x\n",
-		lock_state, warranty, g_boot_state, rot->valid, rot->device_lock_state,
+	if (qlock == 0)
+		iccc_lock = (lock_state == DEVICE_STATE_UNLOCKED) ? 1U : 0U;
+	else
+		iccc_lock = (g_boot_state != BOOT_STATE_GREEN) ? 1U : 0U;
+	if (g_boot_state != BOOT_STATE_GREEN)
+		iccc_warranty = 1U;
+	else if (qwarr == 0)
+		iccc_warranty = warranty ? 1U : 0U;
+	else
+		iccc_warranty = 0U;
+
+	dprintf(CRITICAL, "[iccc] lock=%d warranty=%d iccclock=%u icccwarr=%u boot_state=%u valid=%u lock2=%u osver=0x%x ospatch=0x%x bootpatch=0x%x vendpatch=0x%x pubk=%08x vbdig=%08x\n",
+		lock_state, warranty, iccc_lock, iccc_warranty, g_boot_state, rot->valid, rot->device_lock_state,
 		rot->os_version_packed,
 		iccc_parse_date(rot->os_patchlevel_str) & 0x7ffU,
 		iccc_parse_date(rot->boot_patchlevel_str),
@@ -97,9 +114,9 @@ void platform_iccc_send(void)
 	buf[1] = 0xff;
 	buf[2] = 0xb4;
 	buf[3] = 0x00;
-	w[5] = (uint32_t)lock_state;
+	w[5] = iccc_lock;
 	w[7] = get_devinfo_with_index(14);
-	w[13] = (uint32_t)(warranty ? 1 : 0);
+	w[13] = iccc_warranty;
 	w[14] = get_devinfo_with_index(15);
 	buf[112] = '0';
 	buf[113] = 0;
@@ -124,7 +141,7 @@ void platform_iccc_send(void)
 	buf[2] = 0x40;
 	buf[3] = 0x00;
 	w[1] = g_boot_state;
-	w[2] = rot->valid ? rot->device_lock_state : (uint32_t)lock_state;
+	w[2] = iccc_lock;
 	w[3] = rot->os_version_packed;
 	w[4] = iccc_parse_date(rot->os_patchlevel_str) & 0x7ffU;
 	memcpy(buf + 20, rot->pubk_hash, 32);
@@ -156,7 +173,7 @@ void platform_iccc_send(void)
 	buf[1] = 0xff;
 	buf[2] = 0x68;
 	buf[3] = 0x00;
-	w[1] = (uint32_t)(warranty ? 1 : 0);
+	w[1] = iccc_warranty;
 	memcpy(buf + 8, rot->vbmeta_digest, 32);
 	iccc_send_buf(ICCC_SMC_VBMETA_INFO, buf, 128, 0x68);
 

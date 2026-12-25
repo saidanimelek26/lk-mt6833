@@ -181,7 +181,13 @@ void boot_mode_select(void)
 	/*we put key dectection here to detect key which is pressed*/
 	dprintf(INFO, "eng build\n");
 	while (get_timer(begin)<50) {
-
+#ifdef SAMSUNG_ODIN_SUPPORT
+		if (mtk_detect_key(MT65XX_BOOT_MENU_KEY) && mtk_detect_key(MT65XX_FACTORY_KEY)) {
+			dprintf(CRITICAL, "[ODIN] Download mode key combo detected\n");
+			g_boot_mode = DOWNLOAD_BOOT;
+			return;
+		}
+#endif
 
 		if (!factory_forbidden) {
 			if (mtk_detect_key(MT65XX_FACTORY_KEY)) {
@@ -256,6 +262,13 @@ void boot_mode_select(void)
 	ulong begin = get_timer(0);
 	/*we put key dectection here to detect key which is pressed*/
 	while (get_timer(begin)<50) {
+#ifdef SAMSUNG_ODIN_SUPPORT
+		if (mtk_detect_key(MT65XX_BOOT_MENU_KEY) && mtk_detect_key(MT65XX_FACTORY_KEY)) {
+			dprintf(CRITICAL, "[ODIN] Download mode key combo detected\n");
+			g_boot_mode = DOWNLOAD_BOOT;
+			return;
+		}
+#endif
 #ifdef MTK_FASTBOOT_SUPPORT
 		if (mtk_detect_key(MT_CAMERA_KEY)) {
 			dprintf(INFO,"[FASTBOOT]Key Detect\n");

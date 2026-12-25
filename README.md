@@ -20,7 +20,8 @@ Developed by Melek Saidani.
 ## Features
 
 - Full stock boot flow: Preloader handoff, DRAM bank parsing from PL boot tags, MMU setup, GPIO default state from DTB, PMIC/SPMI init, storage init, image verification, and jump to the 64-bit kernel.
-- Sunset Arcade boot menu with `RECOVERY`, `FASTBOOT`, and `NORMAL BOOT` options, volume-key navigation, and a 7-second auto-boot countdown to normal boot.
+- Boot menu UI with `Recovery Mode`, `Fastboot Mode`, `Download Mode` (Samsung ODIN), and `Normal Boot` options, volume-key navigation (`VOL+` move, `VOL-` select), and direct `VOL+` + `VOL-` Download Mode key combo.
+- Portable Samsung ODIN Download Mode (`app/mt_boot/odin.c`, `odin.h`) with USB CDC-ACM descriptors (`0x04e8:0x685d`) in both `mt_musb` and `mt_ssusb`: supports `ODIN -> LOKE`, `DVIF`, session control (`0x64`), PIT read/write with live GPT-to-PIT synthesis fallback (`0x65`), raw and multi-sequence Android sparse image flashing (`0x66`), reboot/power-off (`0x67`), and Download Mode AT commands (`AT`, `AT+DEVCONINFO`, `AT+PRECONFG`, `AT+VERSNAME`, `AT+DVIF`, `AT+PARTLIST`, `AT+REBOOT`, `AT+POWEROFF`, etc.).
 - Six Samsung 90 Hz C-PHY display panels plus the virtual panel, selected through the stock `mt6833_which_lcd_module_triple()` table (DT lcd ids 0, 1, 4, 5, 6, 9):
   - `nt36672c_fhdp_wt_dsi_vdo_cphy_90hz_tianma`
   - `ili7807s_fhdp_wt_dsi_vdo_cphy_90hz_txd`
@@ -66,7 +67,7 @@ Every build automatically transplants the official MT6833 `cert1` and `cert2` re
 ## Project Layout
 
 ```text
-app/mt_boot/              Boot application: image loading, AVB, fastboot, boot menu flow
+app/mt_boot/              Boot application: image loading, AVB, fastboot, ODIN download mode, boot menu flow
 build.sh                  Build entry point (clean/build, cert application)
 certs/mt6833_ref/         Official cert1/cert2 records used by the build
 dev/lcm/                  LCM panel drivers (six WT 90 Hz panels + virtual)
@@ -85,6 +86,8 @@ main_dtb_header.bin       Stock lk_main_dtb appended to the LK image
 Target switches live in `project/k6833v1_64_6360.mk`. Notable settings:
 
 - `MTK_UFS_SUPPORT = yes`, `MTK_EMMC_SUPPORT = yes` — combo storage.
+- `SAMSUNG_ODIN_SUPPORT := yes` — enables Samsung ODIN Download Mode, USB CDC-ACM, Download Mode UI, and AT commands (set to `no` to exclude ODIN completely from the build; portable across MediaTek platforms).
+- `SAMSUNG_ODIN_MODEL := SM-A226B` — optional model identifier reported in `DVIF`, `AT+DEVCONINFO`, and the Download Mode screen (falls back to `PROJECT` when omitted).
 - `MTK_KERNEL_POWER_OFF_CHARGING = yes` — kernel KPOC offline charging enabled.
 - `CUSTOM_LK_LCM` lists the six WT panels plus `virtual_dsi_vdo_default`.
 - `MTK_GOOGLE_TRUSTY_SUPPORT = no` — the stock DTB Trusty node handling on this firmware is unchanged from the generic tree.

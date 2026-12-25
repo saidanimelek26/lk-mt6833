@@ -96,8 +96,8 @@ void boot_mode_menu_select()
 {
 	const char *title1 = "BOOT MENU";
 	const char *title2 = "SAMSUNG GALAXY A22 - SM-A226B";
-	const char *items[5];
-	int modes[5];
+	const char *items[8];
+	int modes[8];
 	int count = 0;
 	int select = 0;
 	int ftrace_idx = -1;
@@ -114,6 +114,10 @@ void boot_mode_menu_select()
 #ifdef MTK_FASTBOOT_SUPPORT
 	items[count] = "Fastboot Mode";
 	modes[count++] = FASTBOOT;
+#endif
+#ifdef SAMSUNG_ODIN_SUPPORT
+	items[count] = "Download Mode";
+	modes[count++] = DOWNLOAD_BOOT;
 #endif
 	items[count] = "Normal Boot";
 	modes[count++] = NORMAL_BOOT;

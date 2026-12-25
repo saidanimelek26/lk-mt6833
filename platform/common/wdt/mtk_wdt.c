@@ -655,7 +655,11 @@ void wdt_check_exception(void)
 	unsigned int reg = DRV_Reg32(MTK_WDT_NONRST_REG);
 
 	DRV_WriteReg32(MTK_WDT_NONRST_REG, 0);
+#ifdef SAMSUNG_ODIN_SUPPORT
+	if (((reg & (~MTK_WDT_STATUS_SWWDT_RST)) || DRV_Reg32(MTK_WDT_STATUS)) && (g_boot_mode != FASTBOOT) && (g_boot_mode != DOWNLOAD_BOOT))
+#else
 	if (((reg & (~MTK_WDT_STATUS_SWWDT_RST)) || DRV_Reg32(MTK_WDT_STATUS)) && (g_boot_mode != FASTBOOT))
+#endif
 		mtk_arch_full_reset();
 }
 

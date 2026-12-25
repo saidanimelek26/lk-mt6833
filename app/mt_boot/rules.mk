@@ -161,6 +161,10 @@ SECRO_TYPE := GMP
 OBJS += \
 $(LOCAL_DIR)/dl_commands.o
 
+ifeq ($(strip $(SAMSUNG_ODIN_SUPPORT)),yes)
+OBJS += $(LOCAL_DIR)/odin.o
+endif
+
 ifeq ($(MTK_SECURITY_SW_SUPPORT), yes)
 ifeq ($(MTK_SEC_FASTBOOT_UNLOCK_SUPPORT), yes)
 	OBJS += $(LOCAL_DIR)/sec_unlock.o
